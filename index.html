@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Цветы из кода 🌸</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #050505;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #message-container {
+            position: absolute;
+            z-index: 10;
+            text-align: center;
+            pointer-events: none;
+            opacity: 0; /* Скрыто в начале */
+            transform: translateY(20px);
+            transition: opacity 2s ease-in-out, transform 2s ease-in-out;
+        }
+
+        #message {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 
+                0 0 10px #ff69b4,
+                0 0 20px #ff1493,
+                0 0 40px #c71585,
+                0 0 80px #db7093;
+            letter-spacing: 2px;
+            white-space: nowrap;
+        }
+
+        .visible {
+            opacity: 1 !important;
+            transform: translateY(0) !important;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="flowerCanvas"></canvas>
+
+    <div id="message-container">
+        <div id="message">все будет чики-пуки</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('flowerCanvas');
+        const ctx = canvas.getContext('2d');
+        const msgContainer = document.getElementById('message-container');
+
+        let width, height;
+        let flowers = [];
+        let particles = [];
+        let frame = 0;
+        let bloomComplete = false;
+
+        // Настройка размеров
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Класс частицы (лепесток/код)
+        class Particle {
+            constructor(x, y, color, char) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.char = char;
+                this.size = Math.random() * 10 + 10;
+                this.life = 1;
+                this.decay = Math.random() * 0.01 + 0.005;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+            }
+
+            draw() {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.font = `${this.size}px monospace`;
+                ctx.fillText(this.char, this.x, this.y);
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // Класс Цветка
+        class Flower {
+            constructor(x, y, delay) {
+                this.x = x;
+                this.y = y;
+                this.delay = delay;
+                this.age = 0;
+                this.stemHeight = 0;
+                this.maxStemHeight = Math.random() * 150 + 150;
+                // Розовые/фиолетовые оттенки
+                this.petalColor = `hsl(${Math.random() * 60 + 300}, 100%, 70%)`; 
+                this.centerColor = '#ffff00';
+                this.bloomed = false;
+                this.chars = '@#&*+=~^oO0';
+            }
+
+            update() {
+                if (frame < this.delay) return;
+
+                this.age++;
+
+                // Рост стебля
+                if (this.stemHeight < this.maxStemHeight) {
+                    this.stemHeight += 2;
+                } else if (!this.bloomed) {
+                    // Расцветание
+                    this.bloomed = true;
+                    // Создаем взрыв частиц при расцвете
+                    for(let i=0; i<30; i++) {
+                        particles.push(new Particle(this.x, this.y - this.stemHeight, this.petalColor, this.chars[Math.floor(Math.random()*this.chars.length)]));
+                    }
+                }
+            }
+
+            draw() {
+                if (frame < this.delay) return;
+
+                // Рисуем стебель (зеленый код)
+                ctx.fillStyle = '#0f0';
+                ctx.font = '16px monospace';
+                ctx.textAlign = 'center';
+                
+                let stemChars = '|/:;';
+                for (let i = 0; i < this.stemHeight; i += 16) {
+                    let char = stemChars[Math.floor(Math.random() * stemChars.length)];
+                    // Мерцание стебля
+                    ctx.globalAlpha = 0.5 + Math.sin(frame * 0.1 + i) * 0.3;
+                    ctx.fillText(char, this.x, this.y - i);
+                }
+                ctx.globalAlpha = 1;
+
+                // Рисуем цветок (если вырос)
+                if (this.stemHeight >= this.maxStemHeight) {
+                    let flowerY = this.y - this.stemHeight;
+                    let bloomProgress = Math.min((this.age - (this.maxStemHeight/2)) / 50, 1);
+                    if (bloomProgress < 0) bloomProgress = 0;
+
+                    let numPetals = 8;
+                    let radius = 40 * bloomProgress;
+
+                    ctx.save();
+                    ctx.translate(this.x, flowerY);
+                    
+                    // Лепестки из символов
+                    for (let i = 0; i < numPetals; i++) {
+                        let angle = (i / numPetals) * Math.PI * 2 + (frame * 0.01);
+                        let px = Math.cos(angle) * radius;
+                        let py = Math.sin(angle) * radius;
+                        
+                        ctx.fillStyle = this.petalColor;
+                        ctx.font = `bold ${20 * bloomProgress}px monospace`;
+                        // Используем символы для лепестков
+                        let petalChar = ['*', '@', '&', '#'][i % 4];
+                        ctx.fillText(petalChar, px, py);
+                    }
+
+                    // Центр цветка
+                    if (bloomProgress > 0.5) {
+                        ctx.fillStyle = this.centerColor;
+                        ctx.font = `bold ${24 * bloomProgress}px monospace`;
+                        ctx.fillText('o', 0, 0);
+                        
+                        // Свечение
+                        ctx.shadowBlur = 20;
+                        ctx.shadowColor = this.petalColor;
+                        ctx.fillText('+', 0, 0);
+                        ctx.shadowBlur = 0;
+                    }
+
+                    ctx.restore();
+                }
+            }
+        }
+
+        // Инициализация цветов
+        function init() {
+            flowers = [];
+            let numFlowers = 5;
+            let spacing = width / (numFlowers + 1);
+            
+            for (let i = 0; i < numFlowers; i++) {
+                // Разные задержки для последовательного появления
+                let delay = i * 40; 
+                let x = spacing * (i + 1);
+                let y = height - 50;
+                flowers.push(new Flower(x, y, delay));
+            }
+        }
+
+        // Фон (падающий код)
+        const bgChars = '01{}[]()<>=+-*/&|!@#$%^~';
+        // Исправление для фона, чтобы он работал при ресайзе
+        let drops = []; 
+
+        function initDrops() {
+            drops = Array(Math.floor(width / 20)).fill(0);
+        }
+        initDrops();
+
+        function drawBackground() {
+            // Полупрозрачный черный для следа
+            ctx.fillStyle = 'rgba(5, 5, 5, 0.1)';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.fillStyle = '#0F0';
+            ctx.font = '15px monospace';
+
+            for (let i = 0; i < drops.length; i++) {
+                const char = bgChars[Math.floor(Math.random() * bgChars.length)];
+                ctx.globalAlpha = 0.3; // Тусклый фон
+                ctx.fillText(char, i * 20, drops[i]);
+                ctx.globalAlpha = 1;
+
+                if (drops[i] > height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i] += 20;
+            }
+        }
+
+        // Главный цикл
+        function animate() {
+            drawBackground();
+
+            // Обновление и отрисовка цветов
+            let allBloomed = true; // <-- ИСПРАВЛЕНА ОШИБКА ЗДЕСЬ (убран пробел)
+            
+            flowers.forEach(flower => {
+                flower.update();
+                flower.draw();
+                if (!flower.bloomed) allBloomed = false;
+            });
+
+            // Частицы
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Проверка для появления текста
+            if (allBloomed && !bloomComplete && frame > flowers[flowers.length-1].delay + 100) {
+                bloomComplete = true;
+                setTimeout(() => {
+                    msgContainer.classList.add('visible');
+                }, 500);
+            }
+
+            frame++;
+            requestAnimationFrame(animate);
+        }
+
+        // Перезапуск при изменении размера окна
+        window.addEventListener('resize', () => {
+            resize();
+            initDrops();
+            init();
+        });
+
+        init();
+        animate();
+
+    </script>
+</body>
+</html>
